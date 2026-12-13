@@ -39,6 +39,7 @@ except ImportError:      # --kontrol bunlarsız da çalışır
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = 'https://cdn.myikas.com/images/10ebde6d-11ad-4bdc-9d4a-599ff317e707/'
+SURUM = 2             # araç değişince reddedilen renklere yeniden bakılır
 CALIS = 1600          # ayırma bu yükseklikte yapılır, sonuç tam boyuta taşınır
 
 
@@ -268,7 +269,7 @@ def bekleyenler(liste):
     out = []
     for link, fotolar in sorted(ikas_renkleri().items()):
         k = liste.get(link) or {}
-        if k.get('foto') in fotolar or k.get('red') == '|'.join(fotolar):
+        if k.get('foto') in fotolar or (k.get('red') == '|'.join(fotolar) and k.get('surum') == SURUM):
             continue
         out.append((link, fotolar))
     return out
@@ -330,7 +331,7 @@ def main():
                         foto, rgba = aday, r
                         break
                 if not foto:
-                    liste[link] = {'red': '|'.join(fotolar), 'v': time.strftime('%y%m%d%H%M')}
+                    liste[link] = {'red': '|'.join(fotolar), 'surum': SURUM, 'v': time.strftime('%y%m%d%H%M')}
                     print('Çocuk fotoğrafı yok, atlandı:', link, '-', neden)
                     continue
             else:
@@ -352,7 +353,7 @@ def main():
             hata += 1
             print('Olmadı:', link, '-', e)
             if eksik and not isinstance(e, OSError):   # bağlantı hatası değilse tekrar tekrar deneme
-                liste[link] = {'red': '|'.join(fotolar), 'hata': str(e)[:120], 'v': time.strftime('%y%m%d%H%M')}
+                liste[link] = {'red': '|'.join(fotolar), 'surum': SURUM, 'hata': str(e)[:120], 'v': time.strftime('%y%m%d%H%M')}
     with open(liste_yolu + '.yeni', 'w', encoding='utf-8') as f:
         json.dump(dict(sorted(liste.items())), f, ensure_ascii=False, indent=1)
         f.write('\n')

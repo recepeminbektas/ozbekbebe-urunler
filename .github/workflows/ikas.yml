@@ -38,7 +38,7 @@ jobs:
           bekleyen=$(python3 araclar/manken-yap.py --kontrol)
           if [ "$bekleyen" != "0" ]; then
             echo "Manken görseli bekleyen renk: $bekleyen"
-            python3 -m venv /tmp/mv && /tmp/mv/bin/pip install -q opencv-python-headless numpy
+            python3 -m venv /tmp/mv && /tmp/mv/bin/pip install -q 'opencv-python-headless>=4.8,<5' 'numpy<3'
             /tmp/mv/bin/python araclar/manken-yap.py --eksik || true
             node ikas-guncelle.mjs --github
           fi
