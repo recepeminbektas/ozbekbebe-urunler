@@ -126,7 +126,8 @@ def kes(im):
         if st[e, cv2.CC_STAT_AREA] > h * w * 0.0008:
             dene[et == e] = 0
     dene = en_buyuk(cv2.morphologyEx(dene, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)))
-    if 1 - dene.sum() / max(1, m.sum()) <= 0.06:
+    kes.artik = 1 - dene.sum() / max(1, m.sum())   # temizlenmesi gereken zemin oranı
+    if kes.artik <= 0.06:
         m = dene
 
     # 6) ayak bölgesinde yerel GrabCut: ayakkabı ve paça kenarını yerel renklerle yeniden ayır
@@ -321,6 +322,9 @@ def main():
                         continue
                     im = indir(aday)
                     r = kes(im)
+                    if kes.artik > 0.12:        # zemin temiz ayrılamadı, sıradaki fotoğrafa geç
+                        neden = 'zemin temiz ayrılamadı'
+                        continue
                     ok, neden = maske_uygun(r, im.shape[0])
                     if ok:
                         foto, rgba = aday, r

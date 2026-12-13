@@ -118,9 +118,11 @@ async function urunAdresleri() {
 async function urunOku(slug) {
   const html = await getir(MAGAZA + '/' + slug);
   if (!html) return null;
+  /* ikas ürün bilgisini sayfaya gömer: eski yapı __NEXT_DATA__, Aralık 2026'dan beri __IKAS_DATA__ */
   const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-  if (!m) throw new Error(slug + ' sayfasında ürün bilgisi yok (ikas sayfa yapısını değiştirmiş olabilir).');
-  const P = JSON.parse(m[1])?.props?.pageProps?.pageSpecificData;
+  const k = m ? null : html.match(/<script id="__IKAS_DATA__"[^>]*>\s*window\.__IKAS_DATA__\s*=\s*([\s\S]*?);?\s*<\/script>/);
+  if (!m && !k) throw new Error(slug + ' sayfasında ürün bilgisi yok (ikas sayfa yapısını değiştirmiş olabilir).');
+  const P = m ? JSON.parse(m[1])?.props?.pageProps?.pageSpecificData : JSON.parse(k[1])?.pageSpecificData;
   if (!P || !P.name || !Array.isArray(P.variants)) return null;
   if (P.deleted) return null;
   const varyant = P.variants.filter(v => !v.deleted && v.isActive !== false);
