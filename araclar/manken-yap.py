@@ -13,6 +13,12 @@
 #  panda-nakis-2li-erkek-cocuk-takim. Fotoğraf, ikas-urunler.json'daki
 #  ilk fotoğraftır.
 #
+#    python araclar/manken-yap.py --eksik     (GitHub her çalışmada bunu yapar)
+#  --eksik: görseli olmayan ya da fotoğrafı değişen renklerde, sırayla
+#  fotoğraflara bakar; düz stüdyo zemininde yüzü görünen ayakta çocuk olan
+#  ilk fotoğrafı keser. Askı ya da serili ürün fotoğrafında görsel yapmaz,
+#  o rengi "red" diye not eder ve fotoğrafları değişmedikçe tekrar bakmaz.
+#
 #  Çıktı: manken/<link>-1k.webp, manken/<link>-2k.webp ve
 #  manken/manken.json (sitenin okuduğu liste).
 #  Bir görseli sitede göstermemek için ikas-guncelle.mjs'teki DUZELT
@@ -25,8 +31,11 @@ import sys
 import time
 import urllib.request
 
-import cv2
-import numpy as np
+try:
+    import cv2
+    import numpy as np
+except ImportError:      # --kontrol bunlarsız da çalışır
+    cv2 = np = None
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = 'https://cdn.myikas.com/images/10ebde6d-11ad-4bdc-9d4a-599ff317e707/'
@@ -162,6 +171,67 @@ def kes(im):
     return np.dstack([im, (a * 255).astype(np.uint8)])[y0:y1, x0:x1]
 
 
+_YUZ = None
+
+
+def cocuk_var_mi(im):
+    """Fotoğrafta düz stüdyo zemininde, yüzü görünen ayakta bir çocuk var mı?
+    Askıda ya da yere serili ürün fotoğraflarını eler. (evet/hayır, sebep)"""
+    global _YUZ
+    if _YUZ is None:
+        h = cv2.data.haarcascades
+        _YUZ = [cv2.CascadeClassifier(h + n) for n in ('haarcascade_frontalface_default.xml',
+                                                         'haarcascade_frontalface_alt2.xml',
+                                                         'haarcascade_profileface.xml')]
+    s = 800 / im.shape[0]
+    k = cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    H, W = k.shape[:2]
+    if not 0.45 <= W / H <= 0.95:
+        return False, 'dikey çekim değil'
+    # zemin: üst şerit ve yan şeritler tek renk ve açık olmalı
+    lab = cv2.cvtColor(k, cv2.COLOR_BGR2LAB).astype(np.float32)
+    b = int(H * 0.06)
+    kenar = np.concatenate([lab[:b].reshape(-1, 3), lab[:, :b].reshape(-1, 3), lab[:, -b:].reshape(-1, 3)])
+    orta = np.median(kenar, axis=0)
+    duz = (np.linalg.norm(kenar - orta, axis=1) < 14).mean()
+    if duz < 0.8 or orta[0] < 140:
+        return False, f'zemin düz değil ({duz:.2f})'
+    # yüz: üst kısımda, makul boyda ve ten renginde
+    g = cv2.equalizeHist(cv2.cvtColor(k, cv2.COLOR_BGR2GRAY))
+    ycc = cv2.cvtColor(k, cv2.COLOR_BGR2YCrCb)
+    ten = cv2.inRange(ycc, (60, 135, 80), (255, 175, 130)) > 0
+    for c in _YUZ:
+        for gg, ters in ((g, False), (cv2.flip(g, 1), True)):
+            for (x, y, w, h) in c.detectMultiScale(gg, 1.08, 5, minSize=(H // 18, H // 18)):
+                if ters:
+                    x = W - x - w
+                if not (0.03 * H <= y <= 0.3 * H and 0.06 * H <= h <= 0.22 * H):
+                    continue
+                ic = ten[y + h // 5:y + h * 4 // 5, x + w // 5:x + w * 4 // 5]
+                if ic.size and ic.mean() >= 0.35:
+                    return True, 'yüz bulundu'
+    return False, 'yüz yok'
+
+
+def maske_uygun(rgba, H):
+    """Kesilen görsel tek parça, boylu ve dik mi?"""
+    a = rgba[..., 3] > 128
+    alan = a.sum()
+    if not alan:
+        return False, 'boş'
+    n, et, st, _ = cv2.connectedComponentsWithStats(a.astype(np.uint8), 8)
+    if st[1:, cv2.CC_STAT_AREA].max() < alan * 0.9:
+        return False, 'birden çok parça'
+    h, w = rgba.shape[0] - 48, rgba.shape[1] - 48
+    if h < H * 0.7:
+        return False, 'boy kısa'
+    if not 0.2 <= w / h <= 0.8:
+        return False, 'oran tuhaf'
+    if not 0.3 <= alan / (rgba.shape[0] * rgba.shape[1]) <= 0.75:
+        return False, 'doluluk tuhaf'
+    return True, 'tamam'
+
+
 def yaz(yol, im, ayar):
     """cv2.imwrite Windows'ta Türkçe harfli klasörlere yazamaz; kodlayıp Python ile yazar"""
     ok, veri = cv2.imencode(os.path.splitext(yol)[1], im, ayar)
@@ -178,20 +248,33 @@ def boyutla(rgba, yuk):
     return cv2.resize(rgba, (round(w * yuk / h), yuk), interpolation=cv2.INTER_AREA)
 
 
-def fotograf_bul(link):
-    """ikas-urunler.json'da bu rengin ilk fotoğrafı"""
+def ikas_renkleri():
+    """ikas-urunler.json'daki yeni ürün ve ek renkler: {link: [fotoğraflar]}"""
     with open(os.path.join(KOK, 'ikas-urunler.json'), encoding='utf-8') as f:
         veri = json.load(f)
     renkler = [r for u in veri.get('yeni', []) for r in u.get('renkler', [])]
     renkler += [r for liste in veri.get('ekRenkler', {}).values() for r in liste]
-    for r in renkler:
-        if r.get('link', '').rstrip('/').split('/')[-1] == link and r.get('fotolar'):
-            return r['fotolar'][0]
-    return None
+    return {r.get('link', '').rstrip('/').split('/')[-1]: r['fotolar'] for r in renkler if r.get('link') and r.get('fotolar')}
 
 
-def indir(foto):
-    url = foto if foto.startswith('http') else IMG + foto + '/image_2560.jpg'
+def fotograf_bul(link):
+    """ikas-urunler.json'da bu rengin ilk fotoğrafı"""
+    return (ikas_renkleri().get(link) or [None])[0]
+
+
+def bekleyenler(liste):
+    """görseli olmayan, fotoğrafı değişen ya da reddedildikten sonra fotoğrafları değişen renkler"""
+    out = []
+    for link, fotolar in sorted(ikas_renkleri().items()):
+        k = liste.get(link) or {}
+        if k.get('foto') in fotolar or k.get('red') == '|'.join(fotolar):
+            continue
+        out.append((link, fotolar))
+    return out
+
+
+def indir(foto, boy=2560):
+    url = foto if foto.startswith('http') else IMG + foto + f'/image_{boy}.jpg'
     istek = urllib.request.Request(url, headers={'User-Agent': 'ozbekbebe-manken/1.0'})
     with urllib.request.urlopen(istek, timeout=60) as y:
         veri = np.frombuffer(y.read(), np.uint8)
@@ -207,24 +290,50 @@ def main():
     except Exception:
         pass
     args = sys.argv[1:]
-    onizleme = None
-    if '--onizleme' in args:
-        i = args.index('--onizleme'); onizleme = args[i + 1]; del args[i:i + 2]
-    if not args:
-        print(__doc__ or 'Kullanım: python araclar/manken-yap.py <renk-linki> ...'); sys.exit(1)
-    klasor = os.path.join(KOK, 'manken'); os.makedirs(klasor, exist_ok=True)
+    klasor = os.path.join(KOK, 'manken')
     liste_yolu = os.path.join(klasor, 'manken.json')
     liste = {}
     if os.path.exists(liste_yolu):
         with open(liste_yolu, encoding='utf-8') as f:
             liste = json.load(f)
+    if '--kontrol' in args:          # yalnız kaç renk beklediğini yazar
+        print(len(bekleyenler(liste)))
+        return
+    onizleme = None
+    if '--onizleme' in args:
+        i = args.index('--onizleme'); onizleme = args[i + 1]; del args[i:i + 2]
+    if not args:
+        print(__doc__ or 'Kullanım: python araclar/manken-yap.py <renk-linki> ...'); sys.exit(1)
+    os.makedirs(klasor, exist_ok=True)
+    eksik = '--eksik' in args
+    if eksik:
+        args = bekleyenler(liste)[:8]          # bir çalışmada en çok 8 renk, kalan sonrakine
     hata = 0
     for link in args:
+        if eksik:
+            link, fotolar = link
         try:
-            foto = fotograf_bul(link)
-            if not foto:
-                raise ValueError('ikas-urunler.json içinde bu link yok (yalnız ikas\'tan gelen yeni ürünler ve renkler)')
-            rgba = kes(indir(foto))
+            if eksik:
+                foto, rgba, neden = None, None, ''
+                for aday in fotolar[:6]:
+                    ok, neden = cocuk_var_mi(indir(aday, 1080))
+                    if not ok:
+                        continue
+                    im = indir(aday)
+                    r = kes(im)
+                    ok, neden = maske_uygun(r, im.shape[0])
+                    if ok:
+                        foto, rgba = aday, r
+                        break
+                if not foto:
+                    liste[link] = {'red': '|'.join(fotolar), 'v': time.strftime('%y%m%d%H%M')}
+                    print('Çocuk fotoğrafı yok, atlandı:', link, '-', neden)
+                    continue
+            else:
+                foto = fotograf_bul(link)
+                if not foto:
+                    raise ValueError('ikas-urunler.json içinde bu link yok (yalnız ikas\'tan gelen yeni ürünler ve renkler)')
+                rgba = kes(indir(foto))
             b2, b1 = boyutla(rgba, 2000), boyutla(rgba, 1000)
             for son, g in (('-2k.webp', b2), ('-1k.webp', b1)):
                 yaz(os.path.join(klasor, link + son), g, [cv2.IMWRITE_WEBP_QUALITY, 88])
@@ -238,11 +347,13 @@ def main():
         except Exception as e:
             hata += 1
             print('Olmadı:', link, '-', e)
+            if eksik and not isinstance(e, OSError):   # bağlantı hatası değilse tekrar tekrar deneme
+                liste[link] = {'red': '|'.join(fotolar), 'hata': str(e)[:120], 'v': time.strftime('%y%m%d%H%M')}
     with open(liste_yolu + '.yeni', 'w', encoding='utf-8') as f:
         json.dump(dict(sorted(liste.items())), f, ensure_ascii=False, indent=1)
         f.write('\n')
     os.replace(liste_yolu + '.yeni', liste_yolu)
-    sys.exit(1 if hata else 0)
+    sys.exit(1 if hata and not eksik else 0)
 
 
 if __name__ == '__main__':

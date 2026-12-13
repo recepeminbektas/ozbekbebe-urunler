@@ -421,7 +421,7 @@ async function calis() {
 
   if (SADECE_BAK) { console.log('\n(--bak: dosya yazılmadı)'); console.log(JSON.stringify({ yeni, ekRenkler }, null, 1).slice(0, 6000)); return; }
   const manken = {};
-  Object.keys(MANKEN).sort().forEach(l => { if (urunler[l] && (DUZELT[l] || {}).manken !== false) manken[l] = { w: MANKEN[l].w, h: MANKEN[l].h, v: MANKEN[l].v }; });
+  Object.keys(MANKEN).sort().forEach(l => { if (urunler[l] && MANKEN[l].w && (DUZELT[l] || {}).manken !== false) manken[l] = { w: MANKEN[l].w, h: MANKEN[l].h, v: MANKEN[l].v }; });
   if (Object.keys(manken).length) console.log('\nGerçek çocuk görseli olan renkler: ' + Object.keys(manken).length);
   const veri = { urunler, ekRenkler, yeni, manken };
   if (!ZORLA && ONCEKI && JSON.stringify({ urunler: ONCEKI.urunler, ekRenkler: ONCEKI.ekRenkler, yeni: ONCEKI.yeni, manken: ONCEKI.manken || {} }) === JSON.stringify(veri)) {
