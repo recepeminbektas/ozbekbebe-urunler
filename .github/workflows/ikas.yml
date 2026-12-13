@@ -9,7 +9,7 @@ on:
   workflow_dispatch:          # Actions sekmesinden "Run workflow" ile hemen çalıştırmak için
   push:
     branches: [main]
-    paths: ['ikas-guncelle.mjs', '.github/workflows/ikas.yml']
+    paths: ['ikas-guncelle.mjs', '.github/workflows/ikas.yml', 'manken/**']
 
 permissions:
   contents: write
@@ -58,6 +58,7 @@ jobs:
         run: |
           mkdir -p _yayin
           cp ikas-urunler.json _yayin/
+          if [ -d manken ]; then mkdir -p _yayin/manken && cp manken/*.webp manken/manken.json _yayin/manken/ 2>/dev/null || true; fi
           printf '<!doctype html><meta charset="utf-8"><title>Özbek Bebe ürün bilgisi</title><p>Bu adres Özbek Bebe sitesinin ürün bilgisini taşır.</p>\n' > _yayin/index.html
 
       - uses: actions/upload-pages-artifact@v4

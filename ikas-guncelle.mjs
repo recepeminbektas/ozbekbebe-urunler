@@ -18,11 +18,14 @@
      ikas'takiyle aynı yapar.
    - ikas'tan silinen ya da satıştan kaldırılan ürünü sitede gizler.
    - Bir şey ters giderse dosyaya dokunmaz, site eski haliyle kalır.
+   - manken klasöründeki gerçek çocuk görsellerini (araclar/manken-yap.py
+     hazırlar) siteye bildirir; site bunları kabinde, kartta, podyumda gösterir.
 
    Bulunan renk adı ya da kategori yanlışsa aşağıdaki DUZELT bölümüne
    ikas ürün adresinin son kısmını yazıp doğrusunu verin. Örnek:
      "cupcake-nakisli-2li-kiz-takim": { renk: "Mercan", renkKodu: "#E8505B" },
      "little-champ-baskili-2li-takim": { kategori: ["esofman-takim"], cinsiyet: "erkek" },
+     "panda-nakis-2li-erkek-cocuk-takim": { manken: false },   (gerçek çocuk görselini gösterme)
    GitHub'da bu dosyayı açıp kalem simgesiyle düzenleyebilirsiniz; kaydedince
    güncelleme kendiliğinden yeniden çalışır.
    ===================================================================== */
@@ -66,6 +69,8 @@ function oncekiOku() {
   } catch { return null; }
 }
 const ONCEKI = oncekiOku();
+/* gerçek çocuk fotoğrafından hazırlanmış manken görselleri (manken/manken.json) */
+const MANKEN = (() => { try { return JSON.parse(fs.readFileSync(path.join(KOK, 'manken', 'manken.json'), 'utf8')); } catch { return {}; } })();
 const slugOf = l => String(l || '').replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0].replace(/^\/+|\/+$/g, '');
 const tabanSlug = s => s.replace(/-\d+$/, '');
 
@@ -415,8 +420,11 @@ async function calis() {
   if (!yeni.length && !Object.keys(ekRenkler).length && !degisen.length) console.log('Sitedeki ürünler ikas ile aynı, yeni ürün yok.');
 
   if (SADECE_BAK) { console.log('\n(--bak: dosya yazılmadı)'); console.log(JSON.stringify({ yeni, ekRenkler }, null, 1).slice(0, 6000)); return; }
-  const veri = { urunler, ekRenkler, yeni };
-  if (!ZORLA && ONCEKI && JSON.stringify({ urunler: ONCEKI.urunler, ekRenkler: ONCEKI.ekRenkler, yeni: ONCEKI.yeni }) === JSON.stringify(veri)) {
+  const manken = {};
+  Object.keys(MANKEN).sort().forEach(l => { if (urunler[l] && (DUZELT[l] || {}).manken !== false) manken[l] = { w: MANKEN[l].w, h: MANKEN[l].h, v: MANKEN[l].v }; });
+  if (Object.keys(manken).length) console.log('\nGerçek çocuk görseli olan renkler: ' + Object.keys(manken).length);
+  const veri = { urunler, ekRenkler, yeni, manken };
+  if (!ZORLA && ONCEKI && JSON.stringify({ urunler: ONCEKI.urunler, ekRenkler: ONCEKI.ekRenkler, yeni: ONCEKI.yeni, manken: ONCEKI.manken || {} }) === JSON.stringify(veri)) {
     console.log('\nÖnceki güncellemeden bu yana değişen bir şey yok, dosya aynı kaldı.'); return;
   }
   const zaman = new Date();
