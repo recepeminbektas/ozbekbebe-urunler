@@ -1,0 +1,74 @@
+# Özbek Bebe: ikas'taki ürünleri her 30 dakikada bir okur.
+# Bir şey değiştiyse ikas-urunler.json dosyasını kaydeder ve GitHub Pages'te yayınlar.
+# Site açılırken bu dosyayı okur, Netlify'a yükleme gerekmez.
+name: ikas ürünlerini güncelle
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'   # saatte iki kez (GitHub yoğunken birkaç dakika gecikebilir)
+  workflow_dispatch:          # Actions sekmesinden "Run workflow" ile hemen çalıştırmak için
+  push:
+    branches: [main]
+    paths: ['ikas-guncelle.mjs', '.github/workflows/ikas.yml']
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ikas
+  cancel-in-progress: false
+
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      yayinla: ${{ steps.oku.outputs.yayinla }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ikas mağazasını oku
+        id: oku
+        run: |
+          node ikas-guncelle.mjs --github
+          # GitHub, 60 gün hiç kayıt olmayan depoda zamanlanmış işi durdurur.
+          # Bu yüzden 25 günde bir, değişiklik olmasa da kayıt yapılır.
+          son=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - son )) -gt 2160000 ]; then node ikas-guncelle.mjs --github --yaz; fi
+          if git diff --quiet -- ikas-urunler.json; then degisti=0; else degisti=1; fi
+          if [ "$degisti" = 1 ] || [ "${{ github.event_name }}" != "schedule" ]; then echo "yayinla=1" >> "$GITHUB_OUTPUT"; else echo "yayinla=0" >> "$GITHUB_OUTPUT"; fi
+          echo "degisti=$degisti" >> "$GITHUB_OUTPUT"
+
+      - name: Değişikliği kaydet
+        if: steps.oku.outputs.degisti == '1'
+        run: |
+          git config user.name "ikas-guncelle"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ikas-urunler.json
+          git commit -m "ikas ürünleri güncellendi"
+          git push
+
+      - name: Yayın dosyalarını hazırla
+        if: steps.oku.outputs.yayinla == '1'
+        run: |
+          mkdir -p _yayin
+          cp ikas-urunler.json _yayin/
+          printf '<!doctype html><meta charset="utf-8"><title>Özbek Bebe ürün bilgisi</title><p>Bu adres Özbek Bebe sitesinin ürün bilgisini taşır.</p>\n' > _yayin/index.html
+
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.oku.outputs.yayinla == '1'
+        with:
+          path: _yayin
+
+  yayinla:
+    needs: guncelle
+    if: needs.guncelle.outputs.yayinla == '1'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.yayin.outputs.page_url }}
+    steps:
+      - id: yayin
+        uses: actions/deploy-pages@v4
