@@ -1,4 +1,24 @@
 {
+ "ayicik-nakis-2li-erkek-cocuk-takim": {
+  "red": "55f8823c-fb74-4e3b-b24a-cf8a9baf0042|e6ecc01b-dec7-40b4-b740-18c996f8a438|c0113440-721a-46ad-bfaa-b4fb707ae7c0|10de55da-5a51-4512-bd3b-ff3d1e7062d0",
+  "hata": "module 'cv2' has no attribute 'CascadeClassifier'",
+  "v": "2612131302"
+ },
+ "ayicik-nakis-2li-erkek-cocuk-takim-1": {
+  "red": "24da0ab5-2ed6-487f-901d-6367128ecd10|cd888190-931a-4d40-ac3f-fc4b42d785c6|328871fe-55c8-4545-ac48-91c118dd8b41|29aa625e-9402-496c-ad91-c79c225a6d0b",
+  "hata": "module 'cv2' has no attribute 'CascadeClassifier'",
+  "v": "2612131302"
+ },
+ "cicek-baskili-2li-kiz-cocuk-takim": {
+  "red": "4dfc489c-2dba-40e8-a1e0-b11d234bed0a|c930a07f-5c44-434d-8c82-8328ab67ba7b|993ae9ff-47f9-4ab9-8b06-e1075a63f32a|7cccf876-a97d-4b6b-8d1e-0eb4f028cb54",
+  "hata": "module 'cv2' has no attribute 'CascadeClassifier'",
+  "v": "2612131302"
+ },
+ "cicek-baskili-2li-kiz-cocuk-takim-1": {
+  "red": "4dacdf2a-1ad3-4bfd-b2e0-454b844e7112|f04d266d-a244-4223-87e9-652117929d48|8db38d82-6e4b-4d7d-a783-3de22408541a|3068410e-949a-4d85-820e-bdc2d5699805",
+  "hata": "module 'cv2' has no attribute 'CascadeClassifier'",
+  "v": "2612131302"
+ },
  "cupcake-nakis-2li-kiz-takim": {
   "w": 730,
   "h": 2000,
@@ -34,5 +54,10 @@
   "h": 2000,
   "foto": "0f99e296-b6a7-4760-a15f-be6249740425",
   "v": "2612131447"
+ },
+ "panda-nakisl-2li-erkek-cocuk-takim": {
+  "red": "00c29126-3436-4eff-8351-1ff52766f6ff|4ab2aea3-cec1-4896-a827-7c9e1c99adae|576368ab-b230-4716-9b9e-94d4b51fe659|847ea89f-be75-491e-b73a-9a8e139b0678",
+  "hata": "module 'cv2' has no attribute 'CascadeClassifier'",
+  "v": "2612131302"
  }
 }
