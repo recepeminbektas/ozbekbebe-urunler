@@ -38,7 +38,10 @@ jobs:
           son=$(git log -1 --format=%ct)
           if [ $(( $(date +%s) - son )) -gt 2160000 ]; then node ikas-guncelle.mjs --github --yaz; fi
           if git diff --quiet -- ikas-urunler.json; then degisti=0; else degisti=1; fi
-          if [ "$degisti" = 1 ] || [ "${{ github.event_name }}" != "schedule" ]; then echo "yayinla=1" >> "$GITHUB_OUTPUT"; else echo "yayinla=0" >> "$GITHUB_OUTPUT"; fi
+          # yayındaki dosya eksik ya da eskiyse (önceki yayın olmadıysa) yine yayınla
+          adres="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/ikas-urunler.json"
+          if curl -sfL -H 'Cache-Control: no-cache' "$adres" -o /tmp/yayinda.json && cmp -s /tmp/yayinda.json ikas-urunler.json; then eksik=0; else eksik=1; fi
+          if [ "$degisti" = 1 ] || [ "$eksik" = 1 ] || [ "${{ github.event_name }}" != "schedule" ]; then echo "yayinla=1" >> "$GITHUB_OUTPUT"; else echo "yayinla=0" >> "$GITHUB_OUTPUT"; fi
           echo "degisti=$degisti" >> "$GITHUB_OUTPUT"
 
       - name: Değişikliği kaydet
