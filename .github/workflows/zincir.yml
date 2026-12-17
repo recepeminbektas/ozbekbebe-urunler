@@ -1,0 +1,42 @@
+# Özbek Bebe: ikas okumasını düzenli tutan zincir.
+# GitHub'ın saatli çalıştırması (ikas.yml içindeki schedule) yoğunlukta saatlerce
+# gecikiyor. Bu iş her turda ikas okumasını başlatır, sonra kendini yeniden çağırır.
+# Aradaki bekleme "bekle" ortamının Wait timer ayarından gelir (Settings >
+# Environments > bekle > Wait timer: 30). Beklerken bilgisayar kullanılmaz.
+# Zincir koparsa aşağıdaki saatli çalıştırma yeniden başlatır.
+name: ikas okuma zinciri
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+
+permissions:
+  actions: write
+
+concurrency:
+  group: ikas-zincir
+  cancel-in-progress: false
+
+jobs:
+  tur:
+    runs-on: ubuntu-latest
+    environment: bekle
+    timeout-minutes: 5
+    steps:
+      - name: Okumayı başlat ve zinciri sürdür
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          basla=$(date -d "$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq .created_at)" +%s)
+          gecen=$(( $(date +%s) - basla ))
+          gh workflow run ikas.yml -f zorla=false
+          # Wait timer ayarlı değilse hemen döner; sonsuz hızlı döngü olmasın diye dur
+          if [ "$gecen" -lt 600 ]; then
+            echo "Bekleme ${gecen} sn: 'bekle' ortamında Wait timer ayarlı değil, zincir sürdürülmedi."
+            exit 0
+          fi
+          # sırada bekleyen tur varsa yenisini ekleme
+          sira=$(gh run list --workflow zincir.yml --json status --jq '[.[]|select(.status=="pending" or .status=="queued" or .status=="waiting")]|length')
+          if [ "$sira" = "0" ]; then gh workflow run zincir.yml; fi

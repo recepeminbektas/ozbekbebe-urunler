@@ -5,8 +5,13 @@ name: ikas ürünlerini güncelle
 
 on:
   schedule:
-    - cron: '7,37 * * * *'   # saatte iki kez (GitHub yoğunken birkaç dakika gecikebilir)
+    - cron: '7,37 * * * *'   # GitHub bunu saatlerce geciktirebiliyor; düzenli okuma zincir.yml ile
   workflow_dispatch:          # Actions sekmesinden "Run workflow" ile hemen çalıştırmak için
+    inputs:
+      zorla:
+        description: Değişiklik olmasa da yeniden yayınla
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths: ['ikas-guncelle.mjs', '.github/workflows/ikas.yml', 'manken/**']
@@ -50,7 +55,7 @@ jobs:
           # yayındaki dosya eksik ya da eskiyse (önceki yayın olmadıysa) yine yayınla
           adres="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/ikas-urunler.json"
           if curl -sfL -H 'Cache-Control: no-cache' "$adres" -o /tmp/yayinda.json && cmp -s /tmp/yayinda.json ikas-urunler.json; then eksik=0; else eksik=1; fi
-          if [ "$degisti" = 1 ] || [ "$eksik" = 1 ] || [ "${{ github.event_name }}" != "schedule" ]; then echo "yayinla=1" >> "$GITHUB_OUTPUT"; else echo "yayinla=0" >> "$GITHUB_OUTPUT"; fi
+          if [ "$degisti" = 1 ] || [ "$eksik" = 1 ] || [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.zorla }}" = "true" ]; then echo "yayinla=1" >> "$GITHUB_OUTPUT"; else echo "yayinla=0" >> "$GITHUB_OUTPUT"; fi
           echo "degisti=$degisti" >> "$GITHUB_OUTPUT"
 
       - name: Değişikliği kaydet
